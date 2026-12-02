@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test de estudio · Búsqueda de empleo</title>
+<style>
+:root{--prim:#6741d9;--ok:#2b8a3e;--ok-soft:#dcf2e0;--bad:#c92a2a;--bad-soft:#fbe0e0;--ink:#1d2430;--muted:#5d6675;--line:#dfdcd3;--paper:#f5f4f0}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--paper);color:var(--ink)}
+.wrap{max-width:720px;margin:0 auto;padding:24px 16px 48px}
+h1{margin:0 0 4px;font-size:1.6rem}
+.sub{color:var(--muted);margin:0 0 18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:.9rem;margin-bottom:8px}
+.q{font-size:1.15rem;font-weight:600;margin:.2em 0 .8em}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;padding:11px 13px;border:2px solid var(--line);border-radius:12px;background:#fff;font:inherit;cursor:pointer}
+.opt:hover:not([disabled]){border-color:var(--prim)}
+.opt.ok{border-color:var(--ok);background:var(--ok-soft)}
+.opt.ko{border-color:var(--bad);background:var(--bad-soft)}
+.expl{margin-top:12px;padding:10px 12px;border-left:4px solid var(--prim);background:#efeafd;border-radius:8px}
+.nav{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
+.btn{border:2px solid var(--prim);background:var(--prim);color:#fff;border-radius:10px;padding:8px 16px;font:inherit;font-weight:700;cursor:pointer}
+.btn.sec{background:#fff;color:var(--prim)}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:12px 0}
+.bar i{display:block;height:100%;background:var(--prim);width:0;transition:width .3s}
+.big{font-size:3rem;font-weight:800;color:var(--prim);text-align:center;margin:10px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Test de estudio</h1>
+  <p class="sub">Tema: búsqueda de empleo y mercado laboral. Preguntas barajadas, cronómetro y repaso de las falladas.</p>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="card" id="card"></div>
+</div>
+<script>
+// Banco de preguntas: [pregunta, [opciones], índice correcto, explicación]
+const BANCO = [
+  ["¿Qué es el mercado laboral oculto?", ["Las ofertas publicadas en portales de empleo", "Los puestos que se cubren sin publicar la oferta", "El trabajo sin contrato", "Las ofertas de empleo público"], 1, "Son vacantes que se cubren por contactos, recomendaciones o autocandidaturas, sin llegar a publicarse."],
+  ["¿Para qué sirve un ATS en un proceso de selección?", ["Para firmar contratos", "Para hacer entrevistas por vídeo", "Para filtrar currículums automáticamente por palabras clave", "Para calcular el salario"], 2, "Un ATS (Applicant Tracking System) filtra los CV buscando palabras clave del puesto."],
+  ["¿Qué es una autocandidatura?", ["Enviar el CV a una empresa sin que haya una oferta publicada", "Apuntarse a una oferta de un portal", "Pedir una recomendación a un amigo", "Presentarse a una oposición"], 0, "Es tomar la iniciativa y ofrecerte a una empresa que te interesa aunque no tenga ofertas publicadas."],
+  ["¿Cuánto debería durar un elevator pitch?", ["Entre 5 y 10 minutos", "Lo que dure la entrevista", "Entre 30 segundos y 1 minuto", "Menos de 5 segundos"], 2, "Es una presentación breve para despertar interés: de 30 segundos a 1 minuto."],
+  ["¿En qué orden se pone la experiencia en un CV cronológico inverso?", ["De la más antigua a la más reciente", "De la más reciente a la más antigua", "Por orden alfabético", "Por sueldo"], 1, "Lo más reciente va primero, porque es lo que más interesa al seleccionador."],
+  ["En un concurso de empleo público se valoran…", ["Solo exámenes", "Solo los méritos (experiencia, títulos, cursos)", "Solo la entrevista", "Exámenes y entrevista"], 1, "Oposición = pruebas; concurso = méritos; concurso-oposición = las dos cosas."],
+  ["¿Qué son las soft skills?", ["Conocimientos técnicos de un puesto", "Competencias personales y sociales, como la comunicación o el trabajo en equipo", "Programas informáticos", "Títulos oficiales"], 1, "Las hard skills son técnicas; las soft skills son personales y sociales, útiles en cualquier trabajo."],
+  ["¿Qué es el networking?", ["Configurar una red wifi", "Crear y cuidar una red de contactos profesionales", "Enviar el mismo CV a muchas empresas", "Buscar ofertas en portales"], 1, "Es la principal vía de acceso al mercado oculto."],
+  ["¿Qué conviene hacer al final de una entrevista?", ["Preguntar solo por las vacaciones", "No decir nada", "Hacer al menos una pregunta sobre el puesto o la empresa", "Hablar de tu anterior jefe"], 2, "Hacer preguntas demuestra interés. Nunca hables mal de trabajos anteriores."],
+  ["¿Para qué sirve una marca personal?", ["Para registrar un logotipo", "Para definir y comunicar tu valor profesional", "Para tener más seguidores en redes", "Para cobrar más impuestos"], 1, "Autoconocimiento, estrategia y comunicación: cómo te presentas como profesional."]
+];
+const LENTA = 30; // segundos a partir de los que una respuesta se considera lenta
+const KEY = "test-estudio-falladas";
+const $ = s => document.querySelector(s);
+let orden = [], i = 0, aciertos = 0, falladas = [], t0 = 0;
+
+function barajar(a){ for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]];} return a; }
+function empezar(soloFalladas){
+  let guardadas = [];
+  try { guardadas = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e) {}
+  const base = soloFalladas && guardadas.length ? guardadas : BANCO.map((_,k)=>k);
+  orden = barajar(base.slice()); i = 0; aciertos = 0; falladas = []; pintar();
+}
+function pintar(){
+  $("#bar").style.width = (i/orden.length*100) + "%";
+  if(i >= orden.length) return final();
+  const [q, ops] = BANCO[orden[i]];
+  $("#card").innerHTML = `<div class="meta"><span>Pregunta ${i+1} de ${orden.length}</span><span id="crono">0 s</span></div>
+    <div class="q">${q}</div>${ops.map((o,k)=>`<button class="opt" data-k="${k}">${"ABCD"[k]}. ${o}</button>`).join("")}`;
+  t0 = Date.now();
+  const tick = setInterval(()=>{ const c=$("#crono"); if(!c) return clearInterval(tick); c.textContent=Math.floor((Date.now()-t0)/1000)+" s"; }, 500);
+  document.querySelectorAll(".opt").forEach(b => b.onclick = () => { clearInterval(tick); responder(+b.dataset.k); });
+}
+function responder(k){
+  const [, , ok, expl] = BANCO[orden[i]];
+  const seg = Math.round((Date.now()-t0)/1000);
+  document.querySelectorAll(".opt").forEach(b => { b.disabled = true; const n=+b.dataset.k; if(n===ok) b.classList.add("ok"); else if(n===k) b.classList.add("ko"); });
+  if(k === ok) aciertos++; else falladas.push(orden[i]);
+  const nota = k===ok ? (seg>=LENTA ? `Bien, pero has tardado ${seg} s.` : `¡Correcto! (${seg} s)`) : "No es esa.";
+  $("#card").insertAdjacentHTML("beforeend", `<div class="expl"><b>${nota}</b><br>${expl}</div><div class="nav"><span></span><button class="btn" id="sig">${i===orden.length-1?"Ver resultado":"Siguiente →"}</button></div>`);
+  $("#sig").onclick = () => { i++; pintar(); };
+}
+function final(){
+  try { localStorage.setItem(KEY, JSON.stringify(falladas)); } catch(e) {}
+  const pct = Math.round(aciertos/orden.length*100);
+  $("#card").innerHTML = `<div class="big">${pct} %</div><p style="text-align:center">${aciertos} aciertos de ${orden.length}.</p>
+    <div class="nav"><button class="btn sec" id="otra">Empezar de nuevo</button>${falladas.length?`<button class="btn" id="rep">Repasar las ${falladas.length} falladas</button>`:""}</div>`;
+  $("#otra").onclick = () => empezar(false);
+  const r = $("#rep"); if(r) r.onclick = () => empezar(true);
+}
+empezar(false);
+</script>
+</body>
+</html>
